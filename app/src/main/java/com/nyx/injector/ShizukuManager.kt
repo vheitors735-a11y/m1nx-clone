@@ -32,11 +32,22 @@ object ShizukuManager {
 
     fun shell(cmd: String): String {
         if (!granted) return "shizuku_not_granted"
-        val p = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
-        val out = p.inputStream.bufferedReader().use(BufferedReader::readText)
-        val err = p.errorStream.bufferedReader().use(BufferedReader::readText)
-        p.waitFor()
-        return (out + err).trim()
+        return try {
+            val method = Shizuku::class.java.getDeclaredMethod(
+                "newProcess",
+                Array<String>::class.java,
+                Array<String>::class.java,
+                String::class.java
+            )
+            method.isAccessible = true
+            val p = method.invoke(null, arrayOf("sh", "-c", cmd), null, null) as Process
+            val out = p.inputStream.bufferedReader().use(BufferedReader::readText)
+            val err = p.errorStream.bufferedReader().use(BufferedReader::readText)
+            p.waitFor()
+            (out + err).trim()
+        } catch (e: Throwable) {
+            "shizuku_err: ${e.message}"
+        }
     }
 
     fun shellAsync(cmd: String, cb: (String) -> Unit) {
